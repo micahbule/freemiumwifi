@@ -1,0 +1,30 @@
+services:
+  portal:
+    image: ${FREEWIFI_IMAGE:-ghcr.io/mico-deeligence/freewifi:latest}
+    container_name: freewifi-portal
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORTAL_HOST_PORT:-8880}:3000"
+    environment:
+      DATABASE_URL: postgres://freewifi:${POSTGRES_PASSWORD:-freewifi}@db:5432/freewifi
+      UNIFI_WEBHOOK_SECRET: ${UNIFI_WEBHOOK_SECRET:?set UNIFI_WEBHOOK_SECRET in .env}
+
+  db:
+    image: postgres:17-alpine
+    container_name: freewifi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: freewifi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-freewifi}
+      POSTGRES_DB: freewifi
+    volumes:
+      # On Unraid set DATA_DIR=/mnt/user/appdata/freewifi in .env
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freewifi -d freewifi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
